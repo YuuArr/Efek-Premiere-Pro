@@ -22,9 +22,19 @@ module.exports = [
     languageOptions: {
       ecmaVersion: 3,
       sourceType: 'script',
-      globals: { app: 'readonly', qe: 'readonly', $: 'readonly', File: 'readonly', Folder: 'readonly', Time: 'readonly', ProjectItemType: 'readonly' },
+      globals: {
+        app: 'readonly', qe: 'readonly', $: 'readonly', File: 'readonly', Folder: 'readonly', Time: 'readonly', ProjectItemType: 'readonly',
+        // Didefinisikan di host/util.jsx, dimuat ketikefek.jsx lewat $.evalFile.
+        keJson: 'readonly', keJsonTeks: 'readonly', keBase64Decode: 'readonly', keBersihkanPath: 'readonly', keFolderDari: 'readonly',
+        KE_BASE64: 'readonly',
+      },
     },
-    rules: { 'no-redeclare': 'off', 'no-use-before-define': 'off' },
+    rules: {
+      'no-redeclare': 'off',
+      'no-use-before-define': 'off',
+      // Fungsi top-level di file host adalah API global untuk file host lain dan panel.
+      'no-unused-vars': ['error', { vars: 'local', caughtErrors: 'none' }],
+    },
   },
   {
     files: ['test/**/*.js', 'eslint.config.js'],
