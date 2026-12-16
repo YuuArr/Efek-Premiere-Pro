@@ -13,6 +13,8 @@ module.exports = [
       sourceType: 'script',
       globals: { ...globals.browser, module: 'readonly' },
     },
+    // Chromium 61 has no optional catch binding, so `catch (e)` with unused e is normal.
+    rules: { 'no-unused-vars': ['error', { caughtErrors: 'none' }] },
   },
   {
     // ExtendScript is ES3: no let/const, arrows, JSON.
