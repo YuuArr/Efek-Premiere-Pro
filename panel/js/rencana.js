@@ -3,13 +3,13 @@
 (function (root, buat) {
   'use strict';
   const ambil = (nama) => (typeof module === 'object' && module.exports ? require(`./${nama}.js`) : root.KE[nama]);
-  const modul = buat(ambil('katalog'));
+  const modul = buat(ambil('katalog'), ambil('waktu'));
   if (typeof module === 'object' && module.exports) module.exports = modul;
   else {
     root.KE = root.KE || {};
     root.KE.rencana = modul;
   }
-})(this, function (katalog) {
+})(this, function (katalog, waktu) {
   'use strict';
 
   // Nama komponen/properti Premiere (UI bahasa Inggris). Yang ditandai [uji] dipastikan di uji manual.
@@ -36,11 +36,23 @@
     tanpaKlip: 'Pilih klip video dulu di timeline.',
     playheadLuar: 'Letakkan playhead di dalam klip yang dipilih.',
     diamLambat: 'Gambar diam tidak bisa diperlambat. Pilih klip video.',
+    tanpaPotongan: 'Tidak ada potongan klip dalam 1 detik dari playhead. Geser playhead ke potongan.',
+    tanpaTrackOverlay: 'Tidak ada track kosong di atas klip. Tambah track video kosong dulu.',
+    tanpaTrackTeks: 'Tidak ada track kosong di posisi playhead. Tambah track video kosong dulu.',
+    tanpaFolder: 'Simpan proyek dulu (File › Save).',
+    tanpaTeks: 'Isi teksnya dulu.',
+    tanpaJudul: 'Isi judul bab dulu.',
+    tanpaNama: 'Isi nama karakter dulu.',
+    tanpaGambar: 'Gambar teks belum dibuat. Coba lagi.',
+    freezePendek: 'Playhead terlalu dekat dengan akhir klip untuk freeze.',
   };
+
+  const KOMP_OPACITY = 'Opacity';
+  const PROP_BLEND = 'Blend Mode'; // [uji] indeks dari gaya.blend
 
   const r6 = (x) => Math.round(x * 1e6) / 1e6;
   const jepit = (x, min, max) => Math.min(max, Math.max(min, x));
-  const ref = (klip) => ({ track: klip.track, mulai: klip.mulai });
+  const ref = (klip) => (klip.id ? { id: klip.id } : { track: klip.track, mulai: klip.mulai });
   const durasi = (klip) => klip.akhir - klip.mulai;
   const gagal = (pesan) => ({ ok: false, pesan });
 
@@ -164,22 +176,195 @@
     return klip;
   }
 
+  // ---- Bantuan untuk efek yang menaruh klip baru atau transisi ----
+
+  const beririsan = (rentang, mulai, akhir) => rentang[0] < akhir && rentang[1] > mulai;
+
+  // Semua track (indeks >= minimal) yang kosong di [mulai, akhir), urut dari bawah.
+  function daftarKosong(konteks, mulai, akhir, minimal) {
+    const hasil = [];
+    const tracks = konteks.tracks || [];
+    for (let t = minimal; t < tracks.length; t++) {
+      if (!tracks[t].some((r) => beririsan(r, mulai, akhir))) hasil.push(t);
+    }
+    return hasil;
+  }
+
+  function trackKosong(konteks, mulai, akhir, minimal, dariAtas) {
+    const d = daftarKosong(konteks, mulai, akhir, minimal);
+    if (!d.length) return null;
+    return dariAtas ? d[d.length - 1] : d[0];
+  }
+
+  // Salinan konteks yang track-nya bisa ditandai terpakai saat merencanakan banyak sisipan.
+  function salinTrack(konteks) {
+    return Object.assign({}, konteks, { tracks: (konteks.tracks || []).map((t) => t.slice()) });
+  }
+  const tandai = (konteks, track, mulai, akhir) => konteks.tracks[track].push([mulai, akhir]);
+
+  function pathMedia(folderProyek, nama) {
+    return `${folderProyek.replace(/[\\/]+$/, '')}\\KetikEfek_media\\${nama}`;
+  }
+
+  // Tepi klip terdekat dari playhead (maks detik). Tepi awal klip diutamakan (potongan di antara dua klip).
+  function potonganTerdekat(konteks, maks) {
+    const batas = maks === undefined ? 1 : maks;
+    const ph = konteks.seq.playhead;
+    const tracks = konteks.tracks || [];
+    const pilihanTrack = (konteks.pilih || []).map((k) => k.track);
+    const urutanTrack = tracks.map((_, i) => i)
+      .sort((a, b) => (pilihanTrack.includes(b) ? 1 : 0) - (pilihanTrack.includes(a) ? 1 : 0) || a - b);
+    let terbaik = null;
+    for (const t of urutanTrack) {
+      for (const [mulai, akhir] of tracks[t]) {
+        for (const [detik, diAwal] of [[mulai, true], [akhir, false]]) {
+          const jarak = Math.abs(detik - ph);
+          if (jarak > batas + 1e-9) continue;
+          const calon = { klip: { track: t, mulai }, diAwal, detik, jarak };
+          const lebihBaik = !terbaik || jarak < terbaik.jarak - 1e-9 ||
+            (Math.abs(jarak - terbaik.jarak) <= 1e-9 && terbaik.klip.track === t && diAwal && !terbaik.diAwal);
+          if (lebihBaik) terbaik = calon;
+        }
+      }
+    }
+    if (!terbaik) return null;
+    return { klip: terbaik.klip, diAwal: terbaik.diAwal, detik: terbaik.detik };
+  }
+
+  const NAMA_TRANSISI = { 'kilat-putih': 'Dip to White', dissolve: 'Cross Dissolve', 'fade-hitam': 'Dip to Black' };
+
+  function rencanaTransisi(efek, v, konteks) {
+    const p = potonganTerdekat(konteks);
+    if (!p) return gagal(PESAN.tanpaPotongan);
+    const fps = konteks.seq.fps;
+    const detik = 'detik' in v ? v.detik : v.frame / fps;
+    return {
+      ok: true,
+      langkah: [{ op: 'transisi', klip: p.klip, nama: NAMA_TRANSISI[efek.id], diAwal: p.diAwal, durasiTC: waktu.detikKeTimecode(detik, fps) }],
+      ringkas: `${efek.nama} di ${waktu.detikKeTimecode(p.detik, fps)}`,
+    };
+  }
+
+  // Sisipkan file overlay (looping) di track kosong, lalu atur opacity dan blend mode bila diketahui.
+  function langkahOverlay(id, path, track, mulai, lama, opacity, blend) {
+    const langkah = [
+      { op: 'sisip', id, path, track, mulai, durasi: lama, ulang: true },
+      nilaiL({ id }, KOMP_OPACITY, 'Opacity', opacity),
+    ];
+    if (blend !== null && blend !== undefined) langkah.push(nilaiL({ id }, KOMP_OPACITY, PROP_BLEND, blend));
+    return langkah;
+  }
+
+  const CATATAN_BLEND = ' — atur blend mode manual';
+
+  function rencanaOverlay(efek, v, konteks, gaya) {
+    const grain = efek.id === 'grain';
+    const path = grain ? gaya.fileGrain : gaya.fileDebu;
+    if (!path) return gagal(`Pilih file ${grain ? 'grain' : 'debu'} di ⚙ dulu.`);
+    const klip = konteks.pilih || [];
+    if (!klip.length) return gagal(PESAN.tanpaKlip);
+    const blend = grain ? gaya.blend.overlay : gaya.blend.screen;
+    const ktx = salinTrack(konteks);
+    let langkah = [];
+    klip.forEach((k, i) => {
+      if (langkah === null) return;
+      const t = trackKosong(ktx, k.mulai, k.akhir, k.track + 1);
+      if (t === null) {
+        langkah = null;
+        return;
+      }
+      tandai(ktx, t, k.mulai, k.akhir);
+      langkah = langkah.concat(langkahOverlay(`o${i}`, path, t, k.mulai, durasi(k), v.opacity, blend));
+    });
+    if (langkah === null) return gagal(PESAN.tanpaTrackOverlay);
+    const ringkas = `${efek.nama} · ${klip.length} klip` + (blend === null ? CATATAN_BLEND : '');
+    return { ok: true, langkah, ringkas };
+  }
+
+  const kunciMuncul = (id, gaya, fps) => kunci({ id }, KOMP_OPACITY, 'Opacity', [[0, 0], [gaya.frameMuncul / fps, 100]]);
+
+  function rencanaTeks(efek, v, konteks, gaya, aset) {
+    if (!konteks.folderProyek) return gagal(PESAN.tanpaFolder);
+    const bab = efek.id === 'kartu-bab';
+    if (bab && !String(v.judul || '').trim()) return gagal(PESAN.tanpaJudul);
+    if (!bab && !String(v.teks || '').trim()) return gagal(PESAN.tanpaTeks);
+    if (!aset.pngTeks) return gagal(PESAN.tanpaGambar);
+    const { playhead: ph, fps } = konteks.seq;
+    const lama = v.detik;
+    const kosong = daftarKosong(konteks, ph, ph + lama, 0);
+    if (!kosong.length) return gagal(PESAN.tanpaTrackTeks);
+    const pakaiDebu = bab && !!gaya.fileDebu && kosong.length >= 2;
+    const trackTeks = pakaiDebu ? kosong[kosong.length - 2] : kosong[kosong.length - 1];
+    const path = pathMedia(konteks.folderProyek, `${bab ? 'bab' : 'teks'}-${aset.cap || '0'}.png`);
+    let langkah = [
+      { op: 'tulisPng', path, base64: aset.pngTeks },
+      { op: 'sisip', id: 't0', path, track: trackTeks, mulai: ph, durasi: lama },
+      kunciMuncul('t0', gaya, fps),
+    ];
+    if (!bab) langkah.push(kunci({ id: 't0' }, PROP.motion, PROP.skala, [[0, 100], [lama, 103]]));
+    let ringkas = efek.nama;
+    if (pakaiDebu) {
+      langkah = langkah.concat(langkahOverlay('d0', gaya.fileDebu, kosong[kosong.length - 1], ph, lama, 60, gaya.blend.screen));
+      if (gaya.blend.screen === null) ringkas += CATATAN_BLEND;
+    } else if (bab && gaya.fileDebu) {
+      ringkas += ' (debu dilewati: tidak ada track kosong kedua)';
+    }
+    return { ok: true, langkah, ringkas };
+  }
+
+  function rencanaFreeze(efek, v, konteks, gaya, aset) {
+    if (!konteks.folderProyek) return gagal(PESAN.tanpaFolder);
+    if (!String(v.nama || '').trim()) return gagal(PESAN.tanpaNama);
+    const klip = klipSasaran(efek, konteks);
+    if (typeof klip === 'string') return gagal(klip);
+    const k = klip[0];
+    const { playhead: ph, fps } = konteks.seq;
+    // Freeze tidak boleh melewati akhir klip pilihan, supaya klip lain tidak tertimpa.
+    const lama = r6(Math.min(v.detik, k.akhir - ph));
+    if (lama < 1 / fps) return gagal(PESAN.freezePendek);
+    const trackNama = trackKosong(konteks, ph, ph + lama, k.track + 1);
+    if (trackNama === null) return gagal(PESAN.tanpaTrackOverlay);
+    if (!aset.pngNama) return gagal(PESAN.tanpaGambar);
+    const cap = aset.cap || '0';
+    const pathFreeze = pathMedia(konteks.folderProyek, `freeze-${cap}.png`);
+    const pathNama = pathMedia(konteks.folderProyek, `nama-${cap}.png`);
+    return {
+      ok: true,
+      langkah: [
+        { op: 'eksporFrame', detik: ph, path: pathFreeze },
+        { op: 'sisip', id: 'f0', path: pathFreeze, track: k.track, mulai: ph, durasi: lama },
+        { op: 'tulisPng', path: pathNama, base64: aset.pngNama },
+        { op: 'sisip', id: 'n0', path: pathNama, track: trackNama, mulai: ph, durasi: lama },
+        kunciMuncul('n0', gaya, fps),
+      ],
+      ringkas: `${efek.nama}: ${v.nama.trim()}`,
+    };
+  }
+
+  const KUNCI_DURASI = { 'teks-dramatis': 'dramatis', 'kartu-bab': 'bab', 'freeze-nama': 'freeze' };
+
   function rencanakan(efekId, nilai, konteks, gaya, aset) {
     const efek = katalog.cariEfek(efekId);
     if (!efek) return gagal(`Efek "${efekId}" tidak dikenal.`);
+    const masukan = Object.assign({}, nilai);
+    // Durasi bawaan efek teks diambil dari Gaya channel bila pengguna tidak mengisinya.
+    if (KUNCI_DURASI[efekId] && !('detik' in masukan)) masukan.detik = gaya.durasi[KUNCI_DURASI[efekId]];
+    const v = rapikanNilai(efek, masukan);
+    const a = aset || {};
+
+    if (efek.jenis === 'transisi') return rencanaTransisi(efek, v, konteks);
+    if (efekId === 'debu' || (efekId === 'grain' && v.mode === 'overlay')) return rencanaOverlay(efek, v, konteks, gaya);
+    if (efek.jenis === 'teks') return rencanaTeks(efek, v, konteks, gaya, a);
+    if (efek.jenis === 'freeze') return rencanaFreeze(efek, v, konteks, gaya, a);
+
     const buatLangkah = PEMBUAT[efekId];
     if (!buatLangkah) return gagal(`Efek "${efek.nama}" belum didukung.`);
-    const v = rapikanNilai(efek, nilai);
     const klip = klipSasaran(efek, konteks);
     if (typeof klip === 'string') return gagal(klip);
     let langkah = [];
-    for (const k of klip) {
-      const hasil = buatLangkah(k, v, konteks, gaya, aset || {});
-      if (typeof hasil === 'string') return gagal(hasil);
-      langkah = langkah.concat(hasil);
-    }
+    for (const k of klip) langkah = langkah.concat(buatLangkah(k, v, konteks, gaya, a));
     return { ok: true, langkah, ringkas: `${efek.nama} · ${klip.length} klip` };
   }
 
-  return { PROP, rencanakan, rapikanNilai };
+  return { PROP, rencanakan, rapikanNilai, potonganTerdekat, trackKosong, pathMedia };
 });
