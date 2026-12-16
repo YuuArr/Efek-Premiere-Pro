@@ -364,3 +364,32 @@ KE.jalankan = function (langkah) {
         return keJson({ ok: false, pesan: 'Gagal menjalankan efek: ' + e, undo: 0, ids: {} });
     }
 };
+
+// ---- Alat bantu panel ----
+
+(function () {
+    var folder = (new File($.fileName)).parent.fsName;
+    $.evalFile(folder + '/cek.jsx');
+})();
+
+KE.cek = function () {
+    try {
+        return keCek();
+    } catch (e) {
+        return 'Cek gagal: ' + e;
+    }
+};
+
+KE.dump = function () {
+    try {
+        return keDump();
+    } catch (e) {
+        return 'Gagal membaca komponen: ' + e;
+    }
+};
+
+// Dialog pilih file (overlay debu/grain). Mengembalikan path, atau "" bila dibatalkan.
+KE.pilihFile = function (judul) {
+    var f = File.openDialog(judul || 'Pilih file');
+    return keJson({ ok: true, path: f ? f.fsName : '' });
+};

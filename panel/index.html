@@ -7,10 +7,41 @@
 </head>
 <body>
   <main id="app">
-    <input id="cari" type="text" placeholder="Ketik nama efek…" autocomplete="off" spellcheck="false">
-    <ul id="hasil"></ul>
-    <section id="parameter"></section>
+    <div class="baris-atas">
+      <input id="cari" type="text" placeholder="Ketik nama efek…" autocomplete="off" spellcheck="false" aria-label="Cari efek">
+      <button id="tombolGaya" class="ikon" title="Gaya channel dan alat bantu" aria-label="Pengaturan">⚙</button>
+    </div>
+    <ul id="hasil" role="listbox"></ul>
+    <section id="parameter" hidden></section>
     <div id="status" role="status"></div>
+
+    <section id="pengaturan" hidden>
+      <h2>Gaya channel</h2>
+      <div id="formGaya"></div>
+      <div class="tombol-baris">
+        <button id="simpanGaya" class="utama">Simpan</button>
+        <button id="eksporGaya">Ekspor</button>
+        <button id="imporGaya">Impor</button>
+        <button id="bawaanGaya">Kembalikan bawaan</button>
+      </div>
+      <textarea id="gayaJson" rows="6" spellcheck="false" placeholder="Ekspor: salin teks ini. Impor: tempel JSON gaya di sini lalu tekan Impor."></textarea>
+
+      <h2>Alat bantu</h2>
+      <div class="tombol-baris">
+        <button id="tombolCek">Cek kemampuan</button>
+        <button id="tombolDump">Lihat komponen klip</button>
+      </div>
+      <textarea id="hasilAlat" rows="10" readonly spellcheck="false"></textarea>
+    </section>
   </main>
+
+  <script src="js/katalog.js"></script>
+  <script src="js/waktu.js"></script>
+  <script src="js/cari.js"></script>
+  <script src="js/gaya.js"></script>
+  <script src="js/rencana.js"></script>
+  <script src="js/jembatan.js"></script>
+  <script src="js/gambarTeks.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>
