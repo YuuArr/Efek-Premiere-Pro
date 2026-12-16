@@ -75,3 +75,17 @@ function keFolderDari(p) {
     var i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'));
     return i > 0 ? p.substr(0, i) : '';
 }
+
+function keDua(n) {
+    return (n < 10 ? '0' : '') + n;
+}
+
+// Timecode non-drop HH:MM:SS:FF (sama dengan panel/js/waktu.js).
+function keTimecode(detik, fps) {
+    var basis = Math.round(fps);
+    var total = Math.max(0, Math.round(detik * fps));
+    var ff = total % basis;
+    var totalDetik = Math.floor(total / basis);
+    return keDua(Math.floor(totalDetik / 3600)) + ':' + keDua(Math.floor(totalDetik / 60) % 60) + ':' +
+        keDua(totalDetik % 60) + ':' + keDua(ff);
+}

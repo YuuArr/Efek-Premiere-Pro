@@ -25,7 +25,7 @@ module.exports = [
       globals: {
         app: 'readonly', qe: 'readonly', $: 'readonly', File: 'readonly', Folder: 'readonly', Time: 'readonly', ProjectItemType: 'readonly',
         // Didefinisikan di host/util.jsx, dimuat ketikefek.jsx lewat $.evalFile.
-        keJson: 'readonly', keJsonTeks: 'readonly', keBase64Decode: 'readonly', keBersihkanPath: 'readonly', keFolderDari: 'readonly',
+        keJson: 'readonly', keJsonTeks: 'readonly', keTimecode: 'readonly', keDua: 'readonly', keBase64Decode: 'readonly', keBersihkanPath: 'readonly', keFolderDari: 'readonly',
         KE_BASE64: 'readonly',
       },
     },
