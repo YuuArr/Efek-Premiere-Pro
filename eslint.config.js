@@ -11,7 +11,7 @@ module.exports = [
     languageOptions: {
       ecmaVersion: 2017,
       sourceType: 'script',
-      globals: { ...globals.browser, module: 'readonly' },
+      globals: { ...globals.browser, module: 'readonly', require: 'readonly' },
     },
     // Chromium 61 has no optional catch binding, so `catch (e)` with unused e is normal.
     rules: { 'no-unused-vars': ['error', { caughtErrors: 'none' }] },
