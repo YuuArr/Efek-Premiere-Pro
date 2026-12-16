@@ -27,6 +27,7 @@ module.exports = [
         // Didefinisikan di host/util.jsx, dimuat ketikefek.jsx lewat $.evalFile.
         keJson: 'readonly', keJsonTeks: 'readonly', keTimecode: 'readonly', keDua: 'readonly', keBase64Decode: 'readonly', keBersihkanPath: 'readonly', keFolderDari: 'readonly',
         KE_BASE64: 'readonly', keCek: 'readonly', keDump: 'readonly', keDumpPilihan: 'readonly',
+        KE_FOLDER_HOST: 'readonly',
       },
     },
     rules: {

@@ -269,6 +269,18 @@
     return aset;
   }
 
+  // Host dimuat ulang oleh panel (path ekstensi dari CEP). Gagal -> dicoba lagi di panggilan berikutnya.
+  let janjiHost = null;
+  function hostSiap() {
+    if (!janjiHost) {
+      janjiHost = jembatan.muatHost().then((r) => {
+        if (!r.ok) janjiHost = null;
+        return r;
+      });
+    }
+    return janjiHost;
+  }
+
   async function terapkan() {
     if (!state.efek) return;
     if (state.sibuk) {
@@ -279,6 +291,11 @@
     const efek = state.efek;
     status(`Memasang ${efek.nama}…`, '');
     try {
+      const host = await hostSiap();
+      if (!host.ok) {
+        status(host.pesan, 'galat');
+        return;
+      }
       const konteks = await jembatan.panggil('konteks');
       if (!konteks.ok) {
         status(konteks.pesan, 'galat');
@@ -365,8 +382,14 @@
         const gabung = buat('div', 'gabung');
         const tombol = buat('button', '', 'Pilih…');
         tombol.addEventListener('click', async () => {
+          const host = await hostSiap();
+          if (!host.ok) {
+            status(host.pesan, 'galat');
+            return;
+          }
           const r = await jembatan.panggil('pilihFile', `Pilih ${label.toLowerCase()}`);
           if (r.ok && r.path) input.value = r.path;
+          else if (!r.ok) status(r.pesan, 'galat');
         });
         gabung.appendChild(input);
         gabung.appendChild(tombol);
@@ -418,7 +441,8 @@
 
   async function jalankanAlat(nama) {
     el('hasilAlat').value = 'Sedang membaca…';
-    el('hasilAlat').value = await jembatan.panggilTeks(nama);
+    const host = await hostSiap();
+    el('hasilAlat').value = host.ok ? await jembatan.panggilTeks(nama) : host.pesan;
   }
 
   function pasang() {
@@ -452,6 +476,9 @@
     el('tombolDump').addEventListener('click', () => jalankanAlat('dump'));
     status('Ketik nama efek, misalnya: zoom, blur, teks, warna.', '');
     el('cari').focus();
+    hostSiap().then((r) => {
+      if (!r.ok) status(r.pesan, 'galat');
+    });
   }
 
   pasang();

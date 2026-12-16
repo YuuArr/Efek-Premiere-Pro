@@ -210,17 +210,23 @@ function buatPremiere(opsi) {
 }
 
 // Muat host ke konteks vm baru. $.evalFile membaca file host lain ke konteks yang sama.
-function muatHost(premiere) {
+// opsi.fileName meniru $.fileName (di CEP bisa kosong/salah); opsi.global = variabel global tambahan.
+function muatHost(premiere, opsi = {}) {
   const ctx = vm.createContext({
     app: premiere.app,
     qe: premiere.qe,
     File: premiere.File,
     Folder: premiere.Folder,
     ProjectItemType: { CLIP: 1, BIN: 2, ROOT: 3, FILE: 4 },
+    ...(opsi.global || {}),
   });
   ctx.$ = {
-    fileName: path.join(HOST, 'ketikefek.jsx'),
-    evalFile: (p) => vm.runInContext(fs.readFileSync(path.join(HOST, path.basename(String(p).replace(/\\/g, '/'))), 'utf8'), ctx),
+    fileName: 'fileName' in opsi ? opsi.fileName : path.join(HOST, 'ketikefek.jsx'),
+    evalFile: (p) => {
+      const nyata = String(p).replace(/\\/g, '/');
+      if (!fs.existsSync(nyata)) throw new Error(`File or folder does not exist: ${p}`);
+      return vm.runInContext(fs.readFileSync(nyata, 'utf8'), ctx);
+    },
   };
   vm.runInContext(fs.readFileSync(path.join(HOST, 'ketikefek.jsx'), 'utf8'), ctx);
   return ctx;

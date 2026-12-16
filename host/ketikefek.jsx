@@ -1,10 +1,26 @@
 // Ketik Efek — host ExtendScript (ES3). Membaca konteks timeline dan menjalankan langkah dari panel.
 var KE = KE || {};
+KE.galatMuat = '';
 
-(function () {
-    var folder = (new File($.fileName)).parent.fsName;
-    $.evalFile(folder + '/util.jsx');
-})();
+// Folder host. Panel mengisi KE_FOLDER_HOST dari path ekstensi CEP, karena $.fileName
+// saat dimuat lewat ScriptPath tidak selalu menunjuk ke file ini.
+KE.folderHost = function () {
+    if (typeof KE_FOLDER_HOST === 'string' && KE_FOLDER_HOST) return KE_FOLDER_HOST;
+    return (new File($.fileName)).parent.fsName;
+};
+
+// Gagal memuat tidak melempar: panel membaca KE.galatMuat dan memuat ulang dengan folder yang benar.
+KE.muatFile = function (nama) {
+    var path = '';
+    try {
+        path = KE.folderHost() + '/' + nama;
+        $.evalFile(path);
+    } catch (e) {
+        KE.galatMuat += nama + ' (' + path + '): ' + e + '; ';
+    }
+};
+
+KE.muatFile('util.jsx');
 
 KE.TICKS_PER_DETIK = 254016000000;
 KE.EKSTENSI_DIAM = /\.(png|jpe?g|psd|tiff?|bmp|gif)$/i;
@@ -367,10 +383,7 @@ KE.jalankan = function (langkah) {
 
 // ---- Alat bantu panel ----
 
-(function () {
-    var folder = (new File($.fileName)).parent.fsName;
-    $.evalFile(folder + '/cek.jsx');
-})();
+KE.muatFile('cek.jsx');
 
 KE.cek = function () {
     try {
