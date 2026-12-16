@@ -223,13 +223,32 @@ function muatHost(premiere, opsi = {}) {
   ctx.$ = {
     fileName: 'fileName' in opsi ? opsi.fileName : path.join(HOST, 'ketikefek.jsx'),
     evalFile: (p) => {
+      // ExtendScript: definisi di file yang di-evalFile dari DALAM fungsi menjadi lokal fungsi itu.
+      // Fake menolak pemanggilan seperti itu supaya kesalahan ini tertangkap di tes.
+      if (!dipanggilDariTingkatAtas()) throw new Error('fake: $.evalFile dipanggil dari dalam fungsi (definisi jadi lokal)');
       const nyata = String(p).replace(/\\/g, '/');
       if (!fs.existsSync(nyata)) throw new Error(`File or folder does not exist: ${p}`);
-      return vm.runInContext(fs.readFileSync(nyata, 'utf8'), ctx);
+      return vm.runInContext(fs.readFileSync(nyata, 'utf8'), ctx, { filename: `jsx:${path.basename(nyata)}` });
     },
   };
-  vm.runInContext(fs.readFileSync(path.join(HOST, 'ketikefek.jsx'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(HOST, 'ketikefek.jsx'), 'utf8'), ctx, { filename: 'jsx:ketikefek.jsx' });
   return ctx;
 }
 
-module.exports = { buatPremiere, buatKlip, koleksi, waktu, muatHost };
+// Frame pemanggil evalFile harus kode tingkat atas file jsx: "at jsx:..." tanpa nama fungsi,
+// dan frame berikutnya bukan kode jsx (artinya tidak ada fungsi jsx yang membungkus).
+function dipanggilDariTingkatAtas() {
+  const batas = Error.stackTraceLimit;
+  Error.stackTraceLimit = 50;
+  const frame = new Error().stack.split('\n').slice(1);
+  Error.stackTraceLimit = batas;
+  const i = frame.findIndex((f) => f.includes('jsx:'));
+  return i >= 0 && /^\s*at jsx:/.test(frame[i]) && !(frame[i + 1] || '').includes('jsx:');
+}
+
+// Jalankan skrip seperti evalScript dari panel (tingkat atas, konteks global host).
+function jalankanDiHost(ctx, skrip) {
+  return vm.runInContext(skrip, ctx, { filename: 'jsx:panel' });
+}
+
+module.exports = { buatPremiere, buatKlip, koleksi, waktu, muatHost, jalankanDiHost };

@@ -9,18 +9,13 @@ KE.folderHost = function () {
     return (new File($.fileName)).parent.fsName;
 };
 
-// Gagal memuat tidak melempar: panel membaca KE.galatMuat dan memuat ulang dengan folder yang benar.
-KE.muatFile = function (nama) {
-    var path = '';
-    try {
-        path = KE.folderHost() + '/' + nama;
-        $.evalFile(path);
-    } catch (e) {
-        KE.galatMuat += nama + ' (' + path + '): ' + e + '; ';
-    }
-};
-
-KE.muatFile('util.jsx');
+// $.evalFile harus dipanggil di tingkat atas: dari dalam fungsi, definisi file itu menjadi lokal.
+// Gagal memuat tidak melempar: dicatat di KE.galatMuat, lalu panel memuat ulang dengan folder yang benar.
+try {
+    $.evalFile(KE.folderHost() + '/util.jsx');
+} catch (e) {
+    KE.galatMuat += 'util.jsx: ' + e + '; ';
+}
 
 KE.TICKS_PER_DETIK = 254016000000;
 KE.EKSTENSI_DIAM = /\.(png|jpe?g|psd|tiff?|bmp|gif)$/i;
@@ -383,7 +378,11 @@ KE.jalankan = function (langkah) {
 
 // ---- Alat bantu panel ----
 
-KE.muatFile('cek.jsx');
+try {
+    $.evalFile(KE.folderHost() + '/cek.jsx');
+} catch (e) {
+    KE.galatMuat += 'cek.jsx: ' + e + '; ';
+}
 
 KE.cek = function () {
     try {

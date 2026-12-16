@@ -39,12 +39,15 @@
     return `${p.replace(/\/+$/, '')}/host`;
   }
 
+  // Tanpa pembungkus fungsi: $.evalFile dari dalam fungsi membuat definisi host menjadi lokal.
+  // Nilai balasan = ekspresi terakhir skrip (KE_HASIL_MUAT).
   function skripMuat(folder) {
     const f = literal(folder);
-    return '(function(){try{KE_FOLDER_HOST=' + f + ';$.evalFile(KE_FOLDER_HOST+"/ketikefek.jsx");' +
-      `if(KE.galatMuat)return "${TANDA_GALAT}"+KE.galatMuat;` +
-      `return typeof KE.konteks==="function"?"ok":"${TANDA_GALAT}KE.konteks tidak ada";` +
-      `}catch(e){return "${TANDA_GALAT}"+e+" ["+${f}+"/ketikefek.jsx]";}})()`;
+    return `KE_FOLDER_HOST=${f};KE_HASIL_MUAT="";` +
+      `try{$.evalFile(KE_FOLDER_HOST+"/ketikefek.jsx");` +
+      `KE_HASIL_MUAT=KE.galatMuat?"${TANDA_GALAT}"+KE.galatMuat:` +
+      `(typeof keJson==="function"&&typeof KE.konteks==="function"?"ok":"${TANDA_GALAT}fungsi host tidak lengkap");` +
+      `}catch(e){KE_HASIL_MUAT="${TANDA_GALAT}"+e+" ["+KE_FOLDER_HOST+"/ketikefek.jsx]";}KE_HASIL_MUAT`;
   }
 
   const galatHost = (b) => typeof b === 'string' && b.indexOf(TANDA_GALAT) === 0;

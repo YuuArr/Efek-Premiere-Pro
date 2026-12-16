@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const vm = require('node:vm');
-const { buatPremiere, muatHost } = require('./fakes/premiere.js');
+const { buatPremiere, muatHost, jalankanDiHost } = require('./fakes/premiere.js');
 const { skripMuat, skripPanggil } = require('../panel/js/jembatan.js');
 
 const HOST = path.join(__dirname, '..', 'host');
@@ -22,13 +22,14 @@ test('folder_dari_panel_dipakai', () => {
 
 test('skrip_muat_panel_memperbaiki_host', () => {
   const ctx = muatHost(premiere(), { fileName: '' });
-  assert.equal(vm.runInContext(skripMuat(HOST), ctx), 'ok');
-  assert.equal(JSON.parse(ctx.KE.konteks()).ok, true);
+  assert.equal(jalankanDiHost(ctx, skripMuat(HOST)), 'ok');
+  assert.equal(JSON.parse(jalankanDiHost(ctx, skripPanggil('konteks'))).ok, true);
+  assert.equal(typeof ctx.keJson, 'function');
 });
 
 test('skrip_muat_lapor_galat', () => {
   const ctx = muatHost(premiere(), { fileName: '' });
-  assert.match(vm.runInContext(skripMuat('/tidak/ada'), ctx), /^KE_GALAT:.*ketikefek\.jsx/);
+  assert.match(jalankanDiHost(ctx, skripMuat('/tidak/ada')), /^KE_GALAT:.*ketikefek\.jsx/);
 });
 
 test('panggilan_galat_tidak_melempar', () => {
