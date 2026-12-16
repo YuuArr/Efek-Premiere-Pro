@@ -50,7 +50,7 @@
       'overlay', 'pilihan', [angka('opacity', 'Opacity', 60, 0, 100, 5, '%')]),
     efek('bisukan', 'Bisukan audio klip', ['mute', 'bisu', 'matikan suara', 'tanpa suara', 'senyap'],
       'audio', 'pilihan', []),
-    efek('zoom-pelan', 'Zoom pelan', ['zoom in', 'zoom out', 'perbesar pelan', 'zoom', 'perkecil pelan'],
+    efek('zoom-pelan', 'Zoom pelan', ['zoom in', 'zoom out', 'perbesar pelan', 'perkecil pelan'],
       'gerak', 'pilihan', [
         angka('akhir', 'Zoom akhir', 104, 100, 200, 1, '%'),
         pilihan('arah', 'Arah', 'masuk', [
